@@ -634,7 +634,7 @@
                 <button class="theme-toggle" onclick="openAddResourceModal()"
                     style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add
                     resource</button>
-                <input type="text" id="global-search" placeholder="Search across all collections..."
+                <input type="search" id="global-search" name="q_global_search" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search across all collections..."
                     style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 300px; font-family: inherit; font-size: 14px;"
                     onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
             </div>
@@ -2758,11 +2758,11 @@
                                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                                         <div>
                                             <label for="doc-dv-input-url" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_URL</label>
-                                            <input id="doc-dv-input-url" type="url" placeholder="https://demo.dataverse.org/dataverse/slavatest2/" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                            <input id="doc-dv-input-url" type="url" autocomplete="off" placeholder="https://demo.dataverse.org/dataverse/slavatest2/" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
                                         </div>
                                         <div>
                                             <label for="doc-dv-input-token" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_TOKEN</label>
-                                            <input id="doc-dv-input-token" type="password" placeholder="Enter Dataverse API token" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                            <input id="doc-dv-input-token" type="password" autocomplete="new-password" placeholder="Enter Dataverse API token" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
                                         </div>
                                     </div>
                                     <label style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:0.84rem;cursor:pointer;user-select:none;">

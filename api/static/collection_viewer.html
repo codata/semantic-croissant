@@ -862,7 +862,7 @@
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg> Groups</a>
                 </nav>
-                <input type="text" id="global-search" placeholder="Search across all collections..."
+                <input type="search" id="global-search" name="q_global_search" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search across all collections..."
                     style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 280px; font-family: inherit; font-size: 14px;"
                     onkeydown="if(event.key === 'Enter') runGlobalEsSearch()">
                 <button id="btn-global-find" class="theme-toggle" onclick="runGlobalEsSearch()"
@@ -5602,11 +5602,11 @@
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                                 <div>
                                     <label for="dv-input-url" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_URL</label>
-                                    <input id="dv-input-url" type="url" placeholder="https://demo.dataverse.org" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                    <input id="dv-input-url" type="url" autocomplete="off" placeholder="https://demo.dataverse.org" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
                                 </div>
                                 <div>
                                     <label for="dv-input-token" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_TOKEN</label>
-                                    <input id="dv-input-token" type="password" placeholder="Enter Dataverse API token" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                    <input id="dv-input-token" type="password" autocomplete="new-password" placeholder="Enter Dataverse API token" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
                                 </div>
                             </div>
                             <label style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:0.84rem;cursor:pointer;user-select:none;">

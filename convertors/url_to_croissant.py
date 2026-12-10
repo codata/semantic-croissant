@@ -460,18 +460,21 @@ def fetch_url_markdown(url, traverse=False, use_computer_vision=False):
                     except Exception as e_emb:
                         print(f"Warning: Failed to extract embedded images on page {page_idx}: {e_emb}")
 
-                    # 3. Run OCR on page
+                    # 3. Run OCR on page (only if Tesseract is installed)
                     ocr_text = ""
-                    try:
-                        tp = page.get_textpage_ocr(language="spa", dpi=150, tessdata=tess_prefix if os.path.exists(tess_prefix) else None)
-                        ocr_text = (tp.extractText() or "").strip()
-                    except Exception as e_ocr:
+                    import shutil
+                    has_tesseract = bool(shutil.which("tesseract")) or os.path.exists(tess_prefix)
+                    if has_tesseract:
                         try:
-                            # Fallback without explicit tessdata
-                            tp = page.get_textpage_ocr(language="spa", dpi=150)
+                            tp = page.get_textpage_ocr(language="spa", dpi=150, tessdata=tess_prefix if os.path.exists(tess_prefix) else None)
                             ocr_text = (tp.extractText() or "").strip()
-                        except Exception as e_ocr2:
-                            print(f"Warning: OCR extraction failed on page {page_idx}: {e_ocr2}")
+                        except Exception as e_ocr:
+                            try:
+                                # Fallback without explicit tessdata
+                                tp = page.get_textpage_ocr(language="spa", dpi=150)
+                                ocr_text = (tp.extractText() or "").strip()
+                            except Exception as e_ocr2:
+                                print(f"Warning: OCR extraction failed on page {page_idx}: {e_ocr2}")
 
                     text += f"### Page {page_idx}\n\n"
                     if native_text:
@@ -1030,14 +1033,15 @@ def fetch_url_markdown(url, traverse=False, use_computer_vision=False):
     except Exception as e:
         print(f"Failed to fetch {url}: {e}")
         try:
+            import requests as _req
             print(f"Attempting fallback to Jina Reader API for {url}...")
             jina_url = f"https://r.jina.ai/{url}"
-            fallback_res = requests.get(jina_url, timeout=60)
+            fallback_res = _req.get(jina_url, timeout=60)
             fallback_res.raise_for_status()
-            return fallback_res.text, {"contentUrl": url}, []
+            return fallback_res.text, {"contentUrl": url}, [], None
         except Exception as jina_e:
             print(f"Jina Reader fallback also failed: {jina_e}")
-            return None, None, []
+            return None, None, [], None
 
 def translate_to_english(text):
     print("Translating content to English using Ollama...")
@@ -1261,6 +1265,14 @@ def index_into_elasticsearch(url, json_data, markdown_data, expert="/croissant")
             headers={'Content-Type': 'application/json'},
             timeout=30
         )
+        if resp.status_code == 400 and "@context" in resp.text and isinstance(es_doc.get("@context"), (dict, list)):
+            es_doc["@context"] = json.dumps(es_doc["@context"])
+            resp = requests.put(
+                f"{es_url}/{index_name}/_doc/{url_hash}",
+                json=es_doc,
+                headers={'Content-Type': 'application/json'},
+                timeout=30
+            )
         if resp.status_code in (200, 201):
             chars = len(es_doc['_markdown_text'])
             print(f"✓ Successfully indexed into Elasticsearch! "
@@ -1667,6 +1679,14 @@ def generate_markdown_from_jsonld(data):
 
 
 def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, user_name=None, user_email=None, index=False, elastic=False, expert="/expert/croissant", upload_gdrive=False, upload_gdrive_folder=None, translate=False, use_computer_vision=False):
+    if isinstance(url, str) and url.startswith(("http://", "https://")):
+        from urllib.parse import urlparse as _urlparse
+        url = url.strip().rstrip(";,.")
+        _parsed_u = _urlparse(url)
+        _host_u = (_parsed_u.hostname or "").lower()
+        if not _host_u or ("." not in _host_u and _host_u != "localhost"):
+            print(f"Skipping invalid URL (unresolvable hostname '{_host_u}'): {url}")
+            return None
     url = resolve_direct_url(url)
     direct_jsonld = check_dataverse_direct_export(url)
     if not direct_jsonld:
@@ -2119,6 +2139,31 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
 
             base_vault_url = f"{get_base_host()}/vault"
             print(f"Extracted markdown successfully uploaded to vault: {base_vault_url}/{vault_filename}")
+            target_col_id = os.environ.get("TARGET_COLLECTION", "").strip()
+            if target_col_id:
+                doc_id_to_add = vault_filename[:-3] if vault_filename.endswith(".md") else vault_filename
+                col_base = os.environ.get("TARGET_COLLECTION_BASE_URL", "").strip() or get_base_host()
+                candidate_bases = []
+                if os.path.exists("/.dockerenv"):
+                    candidate_bases.append("http://127.0.0.1:7070")
+                if col_base and col_base not in candidate_bases:
+                    candidate_bases.append(col_base.rstrip("/"))
+                added_ok = False
+                for cb in candidate_bases:
+                    try:
+                        r_col = requests.post(
+                            f"{cb}/api/collections/{target_col_id}/add",
+                            json={"docId": doc_id_to_add},
+                            timeout=15,
+                        )
+                        if r_col.status_code in (200, 201):
+                            print(f"Added {doc_id_to_add} to collection {target_col_id}")
+                            added_ok = True
+                            break
+                    except Exception:
+                        pass
+                if not added_ok:
+                    print(f"Warning: could not add {doc_id_to_add} to collection {target_col_id}")
 
 # Original file upload moved before header generation
     except Exception as e:
@@ -3195,9 +3240,20 @@ if __name__ == "__main__":
     parser.add_argument("--is-file", action="store_true", help="Treat the input URL as a local file to describe (bypasses URL list reading)")
     parser.add_argument("--computer-vision", "--cv", action="store_true", help="Use Computer Vision to extract charts, maps, and tables from PDFs")
     parser.add_argument("--host", type=str, help="Base host URL or domain (e.g. https://ai.mediaquantum.eu or ai.mediaquantum.eu)")
+    parser.add_argument("--collection", type=str, help="Optional target collection URL or ID to deposit resulting documents into")
     parser.add_argument("--engine", type=str, help="OCR engine(s) to use in PaleFire ImageParser, e.g. ['tesseract', 'ollama_gemma4:31b-cloud', 'microsoft_trocr']")
     parser.add_argument("--ollama-visual-model", type=str, help="Ollama visual model (e.g. gemma4:31b, gemma4:31b-cloud)")
     args = parser.parse_args()
+
+    if args.collection:
+        col_val = args.collection.strip().rstrip("/")
+        if "/collections/" in col_val:
+            col_base, col_id = col_val.split("/collections/", 1)
+            col_id = col_id.split("/")[0]
+            os.environ["TARGET_COLLECTION"] = col_id
+            os.environ["TARGET_COLLECTION_BASE_URL"] = col_base.rstrip("/")
+        else:
+            os.environ["TARGET_COLLECTION"] = col_val
     
     if args.host:
         h = args.host.strip()
