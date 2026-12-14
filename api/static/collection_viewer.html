@@ -984,8 +984,8 @@
             let html = `
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
                     <button onclick="window.location.href='/collectionsindex'" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">&larr; Back to Collections</button>
-                    <button onclick="openEditModal()" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-left: 5px;">Edit</button>
-                    <button id="btn-publish-dataverse" onclick="openDataversePublishModal()" style="padding: 6px 12px; background: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Compare with Dataverse and publish changes in sync">
+                    <button id="btn-edit-col-main" class="btn-edit-col" ${window.isUserAuthenticated ? '' : 'disabled'} onclick="if(!window.isUserAuthenticated) return; openEditModal()" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: ${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity: ${window.isUserAuthenticated ? '1' : '0.4'}; margin-left: 5px;" title="${window.isUserAuthenticated ? 'Edit collection' : 'Sign in to edit collection'}">Edit</button>
+                    <button id="btn-publish-dataverse" class="btn-publish-dv" ${window.isUserAuthenticated ? '' : 'disabled'} onclick="if(!window.isUserAuthenticated) return; openDataversePublishModal()" style="padding: 6px 12px; background: #0d6efd; color: white; border: none; border-radius: 4px; cursor: ${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity: ${window.isUserAuthenticated ? '1' : '0.4'}; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="${window.isUserAuthenticated ? 'Compare with Dataverse and publish changes in sync' : 'Sign in to publish to Dataverse'}">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                         Publish
                     </button>
@@ -1003,7 +1003,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                         Analyze
                     </button>
-                    <button onclick="dropCollection()" style="padding: 6px 12px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px;">Drop</button>
+                    <button id="btn-drop-col-main" class="btn-drop-col" ${window.isUserAuthenticated ? '' : 'disabled'} onclick="if(!window.isUserAuthenticated) return; dropCollection()" style="padding: 6px 12px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: ${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity: ${window.isUserAuthenticated ? '1' : '0.4'}; margin-left: 5px;" title="${window.isUserAuthenticated ? 'Drop collection' : 'Sign in to drop collection'}">Drop</button>
 
                     <div style="display: flex; align-items: center; gap: 5px; margin-left: 15px;">
                         <span style="font-size: 0.9rem; font-weight: bold;">Join Collection (Parent):</span>
@@ -1510,7 +1510,7 @@
                                 <p class="doc-card-desc">${shortDesc}</p>
                                 <p class="doc-card-desc" style="font-size: 0.75rem; margin-top: 5px; opacity: 0.5;">ID: ${doc.id}</p>
                             </div>
-                            <button class="btn-remove" onclick="removeDoc('${doc.id}')" title="Remove"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+                            <button class="btn-remove" ${window.isUserAuthenticated ? '' : 'disabled'} onclick="removeDoc('${doc.id}')" style="${window.isUserAuthenticated ? '' : 'opacity:0.4;cursor:not-allowed;'}" title="${window.isUserAuthenticated ? 'Remove' : 'Sign in to remove'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
                         </div>
                     `;
                 });
@@ -1583,6 +1583,7 @@
         }
 
         async function removeDoc(docId) {
+            if (!window.isUserAuthenticated) return;
             if (!confirm('Remove this document from the collection?')) return;
             try {
                 const res = await fetch(`/api/collections/${colId}/remove`, {
@@ -4874,7 +4875,7 @@
                     return `<div style="padding:12px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-color);">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
                             <strong style="font-size:0.95rem;">${safeTitle}</strong>
-                            <button type="button" onclick="deleteCollectionAnnotation('${a.id}')" style="background:none; border:1px solid var(--border-color); color:#dc2626; border-radius:4px; padding:2px 8px; cursor:pointer; font-size:0.75rem;">Delete</button>
+                            <button type="button" class="btn-del-ann" ${window.isUserAuthenticated ? '' : 'disabled'} onclick="deleteCollectionAnnotation('${a.id}')" style="background:none; border:1px solid var(--border-color); color:#dc2626; border-radius:4px; padding:2px 8px; cursor:${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity:${window.isUserAuthenticated ? '1' : '0.4'}; font-size:0.75rem;" title="${window.isUserAuthenticated ? 'Delete annotation' : 'Sign in to delete'}">Delete</button>
                         </div>
                         <div style="font-size:0.76rem; opacity:0.7; margin-bottom:8px;">${meta}</div>
                         <div style="font-size:0.88rem; line-height:1.5;">${safeText}</div>
@@ -4922,6 +4923,7 @@
         }
 
         async function deleteCollectionAnnotation(annId) {
+            if (!window.isUserAuthenticated) return;
             if (!confirm('Delete this annotation?')) return;
             try {
                 await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/' + encodeURIComponent(annId), { method: 'DELETE' });
@@ -5747,6 +5749,37 @@
                 if (btn) { btn.disabled = false; btn.textContent = 'Publish in Sync'; }
             }
         }
+        window.isUserAuthenticated = false;
+        (async function checkCollectionViewerAuth() {
+            try {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                window.isUserAuthenticated = Boolean(
+                    data && data.authenticated && data.user &&
+                    data.user.did && data.user.did !== 'did:oyd:guest' &&
+                    data.user.name !== 'Guest'
+                );
+            } catch (_) {
+                window.isUserAuthenticated = false;
+            }
+            document.querySelectorAll('.btn-remove, .btn-del-ann, .btn-edit-col, .btn-publish-dv, .btn-drop-col').forEach(btn => {
+                btn.disabled = !window.isUserAuthenticated;
+                btn.style.opacity = window.isUserAuthenticated ? '1' : '0.4';
+                btn.style.cursor = window.isUserAuthenticated ? 'pointer' : 'not-allowed';
+                if (!window.isUserAuthenticated) {
+                    if (btn.classList.contains('btn-edit-col')) btn.title = 'Sign in to edit collection';
+                    else if (btn.classList.contains('btn-publish-dv')) btn.title = 'Sign in to publish to Dataverse';
+                    else if (btn.classList.contains('btn-drop-col')) btn.title = 'Sign in to drop collection';
+                    else btn.title = 'Sign in to delete';
+                } else if (btn.classList.contains('btn-edit-col')) {
+                    btn.title = 'Edit collection';
+                } else if (btn.classList.contains('btn-publish-dv')) {
+                    btn.title = 'Compare with Dataverse and publish changes in sync';
+                } else if (btn.classList.contains('btn-drop-col')) {
+                    btn.title = 'Drop collection';
+                }
+            });
+        })();
     </script>
 </body>
 

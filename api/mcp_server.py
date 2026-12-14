@@ -7918,6 +7918,28 @@ Question: {question}
                 data = response.read()
                 response.close()
                 response.release_conn()
+
+                # Rewrite internal localhost URLs to the public request host for text/JSON-LD Vault assets
+                if filename.lower().endswith((".jsonld", ".json", ".md")):
+                    fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                    if fwd_host and not fwd_host.startswith(("localhost", "127.0.0.1")):
+                        pub_base = f"{fwd_proto}://{fwd_host}".rstrip("/")
+                        try:
+                            text_data = data.decode("utf-8")
+                            for local_prefix in (
+                                "https://localhost:7070",
+                                "http://localhost:7070",
+                                "https://localhost",
+                                "http://localhost",
+                                "http://127.0.0.1:7070",
+                                "https://127.0.0.1:7070",
+                            ):
+                                if local_prefix in text_data:
+                                    text_data = text_data.replace(local_prefix, pub_base)
+                            data = text_data.encode("utf-8")
+                        except Exception:
+                            pass
                 
                 # If JSON-LD, intercept and inject annotations
                 if filename.endswith(".jsonld"):
@@ -8168,6 +8190,78 @@ Question: {question}
                 if filename.endswith(".gz"):
                     headers["Content-Encoding"] = "gzip"
                 
+                if filename.lower().endswith((".jsonld", ".json", ".md")):
+                    fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                    if fwd_host and not fwd_host.startswith(("localhost", "127.0.0.1")):
+                        pub_base = f"{fwd_proto}://{fwd_host}".rstrip("/")
+                        try:
+                            text_data = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data)
+                            for local_prefix in (
+                                "https://localhost:7070",
+                                "http://localhost:7070",
+                                "https://localhost",
+                                "http://localhost",
+                                "http://127.0.0.1:7070",
+                                "https://127.0.0.1:7070",
+                            ):
+                                if local_prefix in text_data:
+                                    text_data = text_data.replace(local_prefix, pub_base)
+                            data = text_data.encode("utf-8")
+                        except Exception:
+                            pass
+                        # Also rewrite localhost in FAIR Signposting Link header
+                        if "Link" in headers and isinstance(headers["Link"], str):
+                            for local_prefix in (
+                                "https://localhost:7070",
+                                "http://localhost:7070",
+                                "https://localhost",
+                                "http://localhost",
+                                "http://127.0.0.1:7070",
+                                "https://127.0.0.1:7070",
+                            ):
+                                headers["Link"] = headers["Link"].replace(local_prefix, pub_base)
+
+                # Ensure every file in distribution has a UNF-6 signature
+                if filename.lower().endswith(".jsonld"):
+                    try:
+                        import json as _json, hashlib as _hashlib, base64 as _base64
+                        jdoc = _json.loads(data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data))
+                        if isinstance(jdoc, dict) and "distribution" in jdoc:
+                            dists = jdoc["distribution"]
+                            if isinstance(dists, dict):
+                                dists = [dists]
+                            modified_unf = False
+                            if isinstance(dists, list):
+                                for dist in dists:
+                                    if not isinstance(dist, dict) or dist.get("unf"):
+                                        continue
+                                    curl = str(dist.get("contentUrl") or dist.get("url") or "")
+                                    if "/vault/" in curl:
+                                        vfname = curl.split("/vault/", 1)[-1].split("?")[0].strip("/")
+                                        try:
+                                            vresp = m_client.get_object("vault", vfname)
+                                            vbytes = vresp.read()
+                                            vresp.close()
+                                            vresp.release_conn()
+                                            try:
+                                                vtext = vbytes.decode("utf-8")
+                                                words = sorted(vtext.split())
+                                                c_buf = b"".join(w.encode("utf-8") + b"\n\x00" for w in words)
+                                                d_bytes = _hashlib.sha256(c_buf).digest()[:16]
+                                            except UnicodeDecodeError:
+                                                d_bytes = _hashlib.sha256(vbytes).digest()[:16]
+                                            dist["unf"] = f"UNF:6:{_base64.b64encode(d_bytes).decode('ascii')}"
+                                            if not dist.get("sha256") and not dist.get("sha-256"):
+                                                dist["sha256"] = _hashlib.sha256(vbytes).hexdigest()
+                                            modified_unf = True
+                                        except Exception:
+                                            pass
+                            if modified_unf:
+                                data = _json.dumps(jdoc, indent=2).encode("utf-8")
+                    except Exception:
+                        pass
+
                 return Response(
                     content=data, 
                     media_type=media_type, 
@@ -8710,6 +8804,14 @@ Question: {question}
                                 "schema:name": "CDIF 1.1 / DDI-CDI Automated Metadata Extraction",
                                 "prov:endedAtTime": now_iso,
                             }
+
+                        # Add UNF-6 signature if missing
+                        if not parsed_obj.get("unf"):
+                            import hashlib as _hl, base64 as _b64
+                            _words = sorted(json.dumps(parsed_obj, sort_keys=True).split())
+                            _cbuf = b"".join(w.encode("utf-8") + b"\n\x00" for w in _words)
+                            _dbytes = _hl.sha256(_cbuf).digest()[:16]
+                            parsed_obj["unf"] = f"UNF:6:{_b64.b64encode(_dbytes).decode('ascii')}"
 
                         text_body = json.dumps(parsed_obj, indent=2)
                     content_bytes = text_body.encode("utf-8")
@@ -10682,7 +10784,32 @@ Question: {question}
                                     response.release_conn()
                                     
                                     md_text = data.decode("utf-8") if not ext.endswith(".csv") else data
-                                    if ext == ".jsonld": 
+                                    if ext == "" and es_id.lower().endswith(".jsonld"):
+                                        import json as _json, hashlib as _hl, base64 as _b64
+                                        try:
+                                            _jobj = _json.loads(md_text)
+                                            if isinstance(_jobj, dict):
+                                                if not _jobj.get("unf"):
+                                                    _words = sorted(_json.dumps(_jobj, sort_keys=True).split())
+                                                    _cbuf = b"".join(w.encode("utf-8") + b"\n\x00" for w in _words)
+                                                    _dbytes = _hl.sha256(_cbuf).digest()[:16]
+                                                    _jobj["unf"] = f"UNF:6:{_b64.b64encode(_dbytes).decode('ascii')}"
+                                                for dist_key in ("distribution", "schema:distribution"):
+                                                    _dists = _jobj.get(dist_key)
+                                                    if isinstance(_dists, dict):
+                                                        _dists = [_dists]
+                                                    if isinstance(_dists, list):
+                                                        for _d in _dists:
+                                                            if isinstance(_d, dict) and not _d.get("unf"):
+                                                                _dw = sorted(_json.dumps(_d, sort_keys=True).split())
+                                                                _db = b"".join(w.encode("utf-8") + b"\n\x00" for w in _dw)
+                                                                _dd = _hl.sha256(_db).digest()[:16]
+                                                                _d["unf"] = f"UNF:6:{_b64.b64encode(_dd).decode('ascii')}"
+                                                md_text = _json.dumps(_jobj, indent=2)
+                                                media_type = "application/ld+json; charset=utf-8"
+                                        except Exception:
+                                            pass
+                                    elif ext == ".jsonld": 
                                         import json
                                         try:
                                             parsed = json.loads(md_text)

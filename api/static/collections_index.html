@@ -221,9 +221,9 @@
                                 </div>
                                 <div style="display: flex; gap: 4px; opacity: 0.3;" class="col-actions" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.3">
                                     <button class="btn-col-link" data-id="${col.id}" style="font-size: 0.75rem; cursor: pointer; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="Open Viewer">👀</button>
-                                    <button class="btn-edit-col" data-id="${col.id}" data-name="${col.name.replace(/"/g, '&quot;')}" data-desc="${(col.description||'').replace(/"/g, '&quot;')}" data-link="${(col.link||'').replace(/"/g, '&quot;')}" data-is-super="${col.is_supercollection === true}" data-parent="${col.parent_id || ''}" style="font-size: 0.75rem; cursor: pointer; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="Edit">✏️</button>
+                                    <button class="btn-edit-col" data-id="${col.id}" data-name="${col.name.replace(/"/g, '&quot;')}" data-desc="${(col.description||'').replace(/"/g, '&quot;')}" data-link="${(col.link||'').replace(/"/g, '&quot;')}" data-is-super="${col.is_supercollection === true}" data-parent="${col.parent_id || ''}" ${window.isUserAuthenticated ? '' : 'disabled'} style="font-size: 0.75rem; cursor: ${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity: ${window.isUserAuthenticated ? '1' : '0.4'}; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="${window.isUserAuthenticated ? 'Edit' : 'Sign in to edit collection'}">✏️</button>
                                     <button class="btn-add-subcol" data-id="${col.id}" style="font-size: 0.75rem; cursor: pointer; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="Add Subcollection">➕</button>
-                                    <button class="btn-del-col" data-id="${col.id}" style="font-size: 0.75rem; cursor: pointer; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="Delete">🗑️</button>
+                                    <button class="btn-del-col" data-id="${col.id}" ${window.isUserAuthenticated ? '' : 'disabled'} style="font-size: 0.75rem; cursor: ${window.isUserAuthenticated ? 'pointer' : 'not-allowed'}; opacity: ${window.isUserAuthenticated ? '1' : '0.4'}; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="${window.isUserAuthenticated ? 'Delete' : 'Sign in to delete collection'}">🗑️</button>
                                     <button class="btn-share-col" data-id="${col.id}" style="font-size: 0.75rem; cursor: pointer; padding: 2px 4px; border: 1px solid #ccc; background: #eee; border-radius: 3px;" title="Share">🔗</button>
                                 </div>
                             </div>
@@ -283,6 +283,7 @@
 
             container.querySelectorAll('.btn-del-col').forEach(btn => {
                 btn.addEventListener('click', async (e) => {
+                    if (!window.isUserAuthenticated) return;
                     if (confirm("Are you sure you want to delete this collection?")) {
                         await fetch('/api/collections/' + btn.getAttribute('data-id'), { method: 'DELETE' });
                         loadCollectionsUI(container, parentId);
@@ -453,6 +454,28 @@
                 loadCollectionsUI(container);
             }
         });
+        window.isUserAuthenticated = false;
+        async function checkAuthForDeleteButtons() {
+            try {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                window.isUserAuthenticated = Boolean(
+                    data && data.authenticated && data.user &&
+                    data.user.did && data.user.did !== 'did:oyd:guest' &&
+                    data.user.name !== 'Guest'
+                );
+            } catch (_) {
+                window.isUserAuthenticated = false;
+            }
+            document.querySelectorAll('.btn-del-col, .btn-edit-col').forEach(btn => {
+                btn.disabled = !window.isUserAuthenticated;
+                btn.style.opacity = window.isUserAuthenticated ? '1' : '0.4';
+                btn.style.cursor = window.isUserAuthenticated ? 'pointer' : 'not-allowed';
+                const isDel = btn.classList.contains('btn-del-col');
+                btn.title = window.isUserAuthenticated ? (isDel ? 'Delete' : 'Edit') : (isDel ? 'Sign in to delete collection' : 'Sign in to edit collection');
+            });
+        }
+        checkAuthForDeleteButtons();
     </script>
 
     <footer style="position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 20px; font-size: 0.85rem; color: #888; background-color: var(--bg-color); border-top: 1px solid var(--border-color); z-index: 10000; width: 100%; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center;">
@@ -838,6 +861,28 @@
                 window.location.href = target;
             }
         }
+        window.isUserAuthenticated = false;
+        async function checkAuthForDeleteButtons() {
+            try {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                window.isUserAuthenticated = Boolean(
+                    data && data.authenticated && data.user &&
+                    data.user.did && data.user.did !== 'did:oyd:guest' &&
+                    data.user.name !== 'Guest'
+                );
+            } catch (_) {
+                window.isUserAuthenticated = false;
+            }
+            document.querySelectorAll('.btn-del-col, .btn-edit-col').forEach(btn => {
+                btn.disabled = !window.isUserAuthenticated;
+                btn.style.opacity = window.isUserAuthenticated ? '1' : '0.4';
+                btn.style.cursor = window.isUserAuthenticated ? 'pointer' : 'not-allowed';
+                const isDel = btn.classList.contains('btn-del-col');
+                btn.title = window.isUserAuthenticated ? (isDel ? 'Delete' : 'Edit') : (isDel ? 'Sign in to delete collection' : 'Sign in to edit collection');
+            });
+        }
+        checkAuthForDeleteButtons();
     </script>
     </div>
     
@@ -999,6 +1044,28 @@
                 document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
             });
         }
+        window.isUserAuthenticated = false;
+        async function checkAuthForDeleteButtons() {
+            try {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                window.isUserAuthenticated = Boolean(
+                    data && data.authenticated && data.user &&
+                    data.user.did && data.user.did !== 'did:oyd:guest' &&
+                    data.user.name !== 'Guest'
+                );
+            } catch (_) {
+                window.isUserAuthenticated = false;
+            }
+            document.querySelectorAll('.btn-del-col, .btn-edit-col').forEach(btn => {
+                btn.disabled = !window.isUserAuthenticated;
+                btn.style.opacity = window.isUserAuthenticated ? '1' : '0.4';
+                btn.style.cursor = window.isUserAuthenticated ? 'pointer' : 'not-allowed';
+                const isDel = btn.classList.contains('btn-del-col');
+                btn.title = window.isUserAuthenticated ? (isDel ? 'Delete' : 'Edit') : (isDel ? 'Sign in to delete collection' : 'Sign in to edit collection');
+            });
+        }
+        checkAuthForDeleteButtons();
     </script>
 </body>
 </html>

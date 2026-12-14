@@ -2536,8 +2536,16 @@
                 const btnEdit = document.createElement('button');
                 btnEdit.type = 'button';
                 btnEdit.innerHTML = '✏️ <span>Edit</span>';
-                btnEdit.title = 'Edit document markdown';
-                btnEdit.style.cssText = btnStyle;
+                btnEdit.title = 'Sign in to edit document';
+                btnEdit.disabled = true;
+                btnEdit.style.cssText = btnStyle + ' opacity: 0.4; cursor: not-allowed;';
+                fetch('/api/auth/status').then(r => r.json()).then(d => {
+                    const authed = Boolean(d && d.authenticated && d.user && d.user.did && d.user.did !== 'did:oyd:guest' && d.user.name !== 'Guest');
+                    btnEdit.disabled = !authed;
+                    btnEdit.style.opacity = authed ? '1' : '0.4';
+                    btnEdit.style.cursor = authed ? 'pointer' : 'not-allowed';
+                    btnEdit.title = authed ? 'Edit document markdown' : 'Sign in to edit document';
+                }).catch(() => {});
 
                 const btnSaveToolbar = document.createElement('button');
                 btnSaveToolbar.type = 'button';
@@ -2735,9 +2743,17 @@
                 const btnPublishDataverse = document.createElement('button');
                 btnPublishDataverse.type = 'button';
                 btnPublishDataverse.innerHTML = '🚀 <span>Publish</span>';
-                btnPublishDataverse.title = 'Publish this dataset to Dataverse';
-                btnPublishDataverse.style.cssText = btnStyle + ' background: #0d6efd; color: #ffffff; border-color: #0d6efd; font-weight: 500;';
-                btnPublishDataverse.onclick = () => openDocDataversePublishModal(docId);
+                btnPublishDataverse.title = 'Sign in to publish to Dataverse';
+                btnPublishDataverse.disabled = true;
+                btnPublishDataverse.style.cssText = btnStyle + ' background: #0d6efd; color: #ffffff; border-color: #0d6efd; font-weight: 500; opacity: 0.4; cursor: not-allowed;';
+                btnPublishDataverse.onclick = () => { if (!btnPublishDataverse.disabled) openDocDataversePublishModal(docId); };
+                fetch('/api/auth/status').then(r => r.json()).then(d => {
+                    const authed = Boolean(d && d.authenticated && d.user && d.user.did && d.user.did !== 'did:oyd:guest' && d.user.name !== 'Guest');
+                    btnPublishDataverse.disabled = !authed;
+                    btnPublishDataverse.style.opacity = authed ? '1' : '0.4';
+                    btnPublishDataverse.style.cursor = authed ? 'pointer' : 'not-allowed';
+                    btnPublishDataverse.title = authed ? 'Publish this dataset to Dataverse' : 'Sign in to publish to Dataverse';
+                }).catch(() => {});
                 toolbarLeft.appendChild(btnPublishDataverse);
 
                 function openDocDataversePublishModal(targetDocId) {
